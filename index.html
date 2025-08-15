@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Login</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: #f5f6fa;
+    }
+    .login-container {
+      background: #fff;
+      border-radius: 10px;
+      padding: 30px;
+      width: 340px;
+      box-shadow: 0 6px 25px rgba(0,0,0,0.1);
+      text-align: center;
+    }
+    h2 {
+      color: #004080;
+      margin-bottom: 8px;
+    }
+    p {
+      color: #555;
+      margin-bottom: 20px;
+      font-size: 14px;
+    }
+    .login-container input, 
+    .login-container select {
+      width: 100%;
+      padding: 10px;
+      margin: 8px auto;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+    .password-wrapper {
+      position: relative;
+      width: 100%;
+    }
+    .password-wrapper input {
+      width: 100%;
+      padding-right: 35px;
+    }
+    .password-wrapper .toggle-password {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      cursor: pointer;
+      font-size: 14px;
+      color: #888;
+    }
+    .remember-forgot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 12px 0 18px;
+      font-size: 14px;
+    }
+    /* Toggle switch style for Remember Me */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 20px;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #ccc;
+      transition: 0.4s;
+      border-radius: 20px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.4s;
+      border-radius: 50%;
+    }
+    input:checked + .slider {
+      background-color: #007bff;
+    }
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+    .remember-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #333;
+    }
+    .remember-forgot a {
+      color: #007bff;
+      text-decoration: none;
+    }
+    .remember-forgot a:hover {
+      text-decoration: underline;
+    }
+    button {
+      width: 100%;
+      background: #007bff;
+      color: white;
+      padding: 10px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <h2>Dashboard</h2>
+    <p>Sign in to your account</p>
+    <input type="text" id="username" placeholder="Username" required>
+    <div class="password-wrapper">
+      <input type="password" id="password" placeholder="Password" required>
+      <span class="toggle-password" onclick="togglePassword()">👁️‍🗨️</span>
+    </div>
+    <select id="role" required>
+      <option value="">Select role</option>
+      <option value="admin">Hospital Admin</option>
+      <option value="nurse">Caretaker</option>
+      <option value="family">Patient's Family</option>
+    </select>
+    <div class="remember-forgot">
+      <label class="remember-label">
+        <label class="switch">
+          <input type="checkbox" id="rememberMe">
+          <span class="slider"></span>
+        </label>
+        Remember Me
+      </label>
+      <a href="#">Forgot Password?</a>
+    </div>
+    <button onclick="login()">Login</button>
+  </div>
+
+  <script>
+    function togglePassword() {
+      const pwd = document.getElementById('password');
+      pwd.type = pwd.type === "password" ? "text" : "password";
+    }
+    function login() {
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const role = document.getElementById('role').value;
+
+      const accounts = {
+        admin: "admin00",
+        nurse: "nurse11",
+        family: "family22"
+      };
+
+      if (accounts[username] && accounts[username] === password && username === role) {
+        if (role === "admin") window.location.href = "admin.html";
+        else if (role === "nurse") window.location.href = "caretaker.html";
+        else if (role === "family") window.location.href = "family.html";
+      } else {
+        alert("Invalid credentials or role selection!");
+      }
+    }
+  </script>
+</body>
+</html>

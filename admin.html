@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { background:#f5f7fa; }
+    .patient-card { cursor:pointer; transition:transform .2s; border: 1px solid #dee2e6; }
+    .patient-card:hover { transform: scale(1.02); border-color: #007bff; }
+    .badge-lite { background:#eef3ff; color:#2c5be0; }
+    .sticky-actions { position:sticky; top:0; z-index:20; background:#fff; padding:8px; border-bottom:1px solid #eee; }
+    .card-rounded { border-radius:16px; border: 1px solid #dee2e6; }
+    .card { border: 1px solid #dee2e6; }
+    .table-smaller td, .table-smaller th{ padding:.45rem .5rem; }
+    #vitalsChart { height: 380px !important; width: 100% !important; }
+    .form-mini input, .form-mini select { height:38px; }
+    .w-44 { width:44px; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg bg-white border-bottom">
+  <div class="container">
+    <a class="navbar-brand fw-bold text-primary" href="#">Hospital Admin</a>
+    <div class="ms-auto d-flex gap-2">
+      <a class="btn btn-primary btn-sm" href="caretaker.html">Caretaker View</a>
+      <a class="btn btn-primary btn-sm" href="family.html">Family View</a>
+      <a class="btn btn-primary btn-sm" href="index.html">Logout</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container py-3">
+  <!-- Patient Selector -->
+  <div class="row g-3" id="patient-grid"></div>
+
+  <!-- Main Panel -->
+  <div id="main-panel" class="mt-4" style="display:none;">
+    <div class="card card-rounded shadow-sm">
+      <div class="sticky-actions d-flex flex-wrap align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2">
+          <h5 class="mb-0">Selected: <span id="sel-name" class="text-primary"></span></h5>
+          <span id="sel-meta" class="badge badge-lite"></span>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-primary btn-sm" id="btn-export-ehr">Export EHR CSV</button>
+          <button class="btn btn-primary btn-sm" id="btn-export-all">Export All (JSON)</button>
+          <label class="btn btn-primary btn-sm mb-0">
+            Import JSON
+            <input id="import-file" type="file" accept="application/json" hidden>
+          </label>
+        </div>
+      </div>
+
+      <div class="card-body pt-3">
+        <ul class="nav nav-tabs" id="adminTabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tab-overview" data-bs-toggle="tab" data-bs-target="#pane-overview" type="button" role="tab">Overview</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-vitals" data-bs-toggle="tab" data-bs-target="#pane-vitals" type="button" role="tab">Vitals & Needs</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-family" data-bs-toggle="tab" data-bs-target="#pane-family" type="button" role="tab">Family & Messages</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-ehr" data-bs-toggle="tab" data-bs-target="#pane-ehr" type="button" role="tab">EHR / EMR</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-tools" data-bs-toggle="tab" data-bs-target="#pane-tools" type="button" role="tab">Admin Tools</button>
+          </li>
+        </ul>
+
+        <div class="tab-content pt-3">
+          <!-- Overview -->
+          <div class="tab-pane fade show active" id="pane-overview" role="tabpanel">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <div class="card h-100 card-rounded">
+                  <div class="card-header bg-white">Latest Health Snapshot</div>
+                  <div class="card-body">
+                    <div id="overview-health">No data</div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card h-100 card-rounded">
+                  <div class="card-header bg-white">Recent Needs Summary</div>
+                  <div class="card-body">
+                    <div id="overview-needs">No data</div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card h-100 card-rounded">
+                  <div class="card-header bg-white">Upcoming / Recent Visits</div>
+                  <div class="card-body">
+                    <ul id="overview-visits" class="list-unstyled mb-0 small"></ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Vitals & Needs -->
+          <div class="tab-pane fade" id="pane-vitals" role="tabpanel">
+            <div class="row g-3 align-items-stretch">
+              <div class="col-lg-7 d-flex">
+                <div class="card p-3 w-100 d-flex flex-column">
+                  <h6 class="text-center">Real-Time Respiratory Health</h6>
+                  <div><canvas id="vitalsChart"></canvas></div>
+                  <div class="mt-3">
+                    <div class="progress mb-2">
+                      <div id="hr-bar" class="progress-bar bg-danger" style="width:0%">HR: 0 bpm</div>
+                    </div>
+                    <div class="progress mb-2">
+                      <div id="spo2-bar" class="progress-bar bg-primary" style="width:0%">SpO₂: 0%</div>
+                    </div>
+                    <div class="progress mb-2">
+                      <div id="rr-bar" class="progress-bar bg-success" style="width:0%">RR: 0</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-5 d-flex">
+                <div class="card p-3 w-100">
+                  <h6>Patient Needs & Comfort</h6>
+                  <div id="needs-toggles" class="needs-toggle"></div>
+                  <div class="mt-2">
+                    <textarea class="form-control mb-2" id="health-notes" placeholder="Health notes..."></textarea>
+                    <textarea class="form-control" id="needs-notes" placeholder="Needs notes..."></textarea>
+                    <div class="row g-2 mt-2">
+                      <div class="col-6"><button class="btn btn-primary w-100" onclick="saveHealth()">Save Health</button></div>
+                      <div class="col-6"><button class="btn btn-primary w-100" onclick="saveNeeds()">Save Needs</button></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="card p-3">
+                  <ul class="nav nav-tabs">
+                    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-health-hist">Health History</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-needs-hist">Needs History</button></li>
+                  </ul>
+                  <div class="tab-content mt-2">
+                    <div class="tab-pane fade show active" id="tab-health-hist"><div id="health-history"></div></div>
+                    <div class="tab-pane fade" id="tab-needs-hist"><div id="needs-history"></div></div>
+                  </div>
+                                      <div class="text-end mt-2"><button class="btn btn-primary btn-sm" onclick="clearHistory()">Clear Patient History</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Family & Messages -->
+          <div class="tab-pane fade" id="pane-family" role="tabpanel">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <div class="card h-100">
+                  <div class="card-header bg-white">Family Health Panel (Display)</div>
+                  <div class="card-body">
+                    <div class="row row-cols-2 g-2 small">
+                      <div class="col">BP: <span id="fam-bp">—</span></div>
+                      <div class="col">Pulse: <span id="fam-pulse">—</span></div>
+                      <div class="col">Heart Rate: <span id="fam-hr">—</span></div>
+                      <div class="col">Oxygen: <span id="fam-oxy">—</span></div>
+                      <div class="col">Temperature: <span id="fam-temp">—</span></div>
+                    </div>
+                    <div class="alert alert-warning mt-3 d-none" id="fam-alert">⚠ Patient is not feeling well — Please check immediately.</div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="card h-100">
+                  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <span>Messages (Family → Caretaker)</span>
+                    <button class="btn btn-sm btn-primary" onclick="clearMessages()">Clear</button>
+                  </div>
+                  <div class="card-body" style="max-height:260px; overflow:auto;" id="msg-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- EHR/EMR -->
+          <div class="tab-pane fade" id="pane-ehr" role="tabpanel">
+            <div class="row g-3">
+              <div class="col-12">
+                <div class="card">
+                  <div class="card-header bg-white">Patient Summary</div>
+                  <div class="card-body">
+                    <div class="row g-2">
+                      <div class="col-md-3"><label class="form-label">Allergies</label><input id="ehr-allergies" class="form-control" placeholder="e.g., Penicillin"/></div>
+                      <div class="col-md-3"><label class="form-label">Diagnoses</label><input id="ehr-dx" class="form-control" placeholder="e.g., COPD"/></div>
+                      <div class="col-md-3"><label class="form-label">Primary Physician</label><input id="ehr-md" class="form-control" placeholder="e.g., Dr. Rao"/></div>
+                      <div class="col-md-3"><label class="form-label">Insurance ID</label><input id="ehr-ins" class="form-control" placeholder="e.g., INS-1234"/></div>
+                    </div>
+                    <div class="text-end mt-2"><button class="btn btn-primary btn-sm" onclick="saveEHRMeta()">Save Summary</button></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6">
+                <div class="card h-100">
+                  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <span>Medications</span>
+                    <button class="btn btn-sm btn-primary" onclick="addMedRow()">Add</button>
+                  </div>
+                  <div class="card-body">
+                    <table class="table table-bordered table-sm table-smaller mb-0" id="tbl-meds">
+                      <thead class="table-light"><tr><th>Drug</th><th>Dosage</th><th>Route</th><th>Freq</th><th>Start</th><th>End</th><th class="text-center">✖</th></tr></thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6">
+                <div class="card h-100">
+                  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <span>Lab Results</span>
+                    <button class="btn btn-sm btn-primary" onclick="addLabRow()">Add</button>
+                  </div>
+                  <div class="card-body">
+                    <table class="table table-bordered table-sm table-smaller mb-0" id="tbl-labs">
+                      <thead class="table-light"><tr><th>Test</th><th>Value</th><th>Unit</th><th>Ref Range</th><th>Date</th><th class="text-center">✖</th></tr></thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6">
+                <div class="card h-100">
+                  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <span>Visits</span>
+                    <button class="btn btn-sm btn-primary" onclick="addVisitRow()">Add</button>
+                  </div>
+                  <div class="card-body">
+                    <table class="table table-bordered table-sm table-smaller mb-0" id="tbl-visits">
+                      <thead class="table-light"><tr><th>Date</th><th>Type</th><th>Notes</th><th class="text-center">✖</th></tr></thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6">
+                <div class="card h-100">
+                  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <span>Documents</span>
+                    <button class="btn btn-sm btn-primary" onclick="addDocRow()">Add</button>
+                  </div>
+                  <div class="card-body">
+                    <table class="table table-bordered table-sm table-smaller mb-0" id="tbl-docs">
+                      <thead class="table-light"><tr><th>Title</th><th>Type</th><th>Date</th><th>URL / Ref</th><th class="text-center">✖</th></tr></thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Admin Tools -->
+          <div class="tab-pane fade" id="pane-tools" role="tabpanel">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <div class="card">
+                  <div class="card-header bg-white">Add Patient</div>
+                  <div class="card-body form-mini">
+                    <div class="row g-2">
+                      <div class="col-md-4"><input id="new-name" class="form-control" placeholder="Name" /></div>
+                      <div class="col-md-2"><input id="new-age" type="number" class="form-control" placeholder="Age" /></div>
+                      <div class="col-md-6"><input id="new-cond" class="form-control" placeholder="Condition" /></div>
+                    </div>
+                    <div class="text-end mt-2"><button class="btn btn-primary btn-sm" onclick="addPatient()">Add</button></div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="card">
+                  <div class="card-header bg-white">Danger Zone</div>
+                  <div class="card-body">
+                    <button class="btn btn-primary btn-sm" onclick="clearAllData()">Clear ALL Local Data</button>
+                    <p class="small text-muted mb-0 mt-2">This clears EHR, histories, messages. Does not remove hardcoded sample patients.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------------------- Data & Utilities ----------------------
+const basePatients = [
+  { id: 1, name: "Martin", age: 19, condition: "Pneumonia" },
+  { id: 2, name: "Aisha", age: 45, condition: "Asthma" },
+  { id: 3, name: "Ravi", age: 60, condition: "COPD" }
+];
+
+const needOptions = [
+  "Water", "Mouth care", "Pain", "Assistance", "Temperature Adjust",
+  "Heat", "Cold", "Lights", "Noise", "Position Change",
+  "Comfort", "Emotion Status", "Environment",
+  "Blanket", "TV/Entertainment",
+  "Food Request", "Family Call", "Washroom Assistance", "Wheelchair Request"
+];
+
+let PATIENTS = [];
+let currentPatient = null;
+let vitalsInterval = null;
+let vitalsChart = null;
+
+const LS = {
+  health: 'healthUpdates',
+  needs: 'needsUpdates',
+  msgs: 'patientMessages',
+  ehr: 'ehrRecords',
+  patients: 'adminPatients'
+};
+
+function readLS(key, fallback){
+  try{ return JSON.parse(localStorage.getItem(key)) || fallback; }catch(e){ return fallback; }
+}
+function writeLS(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+
+function getPatients(){
+  const extra = readLS(LS.patients, []);
+  // Merge base and added, ensure unique ids
+  const maxId = Math.max(...basePatients.map(p=>p.id), 0);
+  const merged = [...basePatients, ...extra.map((p,i)=> ({...p, id: p.id || maxId + 1 + i}))];
+  return merged;
+}
+
+function renderPatientGrid(){
+  const grid = document.getElementById('patient-grid');
+  grid.innerHTML = getPatients().map(p=>`<div class="col-md-4">
+    <div class="card patient-card p-3 text-center" onclick="selectPatient(${p.id})">
+      <h5 class="mb-1"><span id="star-${p.id}" style="color:gold;display:none;">⭐ </span>${p.name}</h5>
+      <div class="small text-muted">${p.age} yrs • ${p.condition}</div>
+    </div>
+  </div>`).join('');
+}
+
+function selectPatient(id){
+  if(currentPatient === id){
+    document.getElementById('main-panel').style.display = 'none';
+    if(vitalsInterval) clearInterval(vitalsInterval);
+    currentPatient = null;
+    document.querySelectorAll('[id^=star-]').forEach(el=> el.style.display='none');
+    return;
+  }
+  PATIENTS = getPatients();
+  const p = PATIENTS.find(x=>x.id===id);
+  currentPatient = id;
+  document.getElementById('main-panel').style.display = 'block';
+  document.getElementById('sel-name').textContent = p.name;
+  document.getElementById('sel-meta').textContent = `${p.age} yrs • ${p.condition}`;
+  document.querySelectorAll('[id^=star-]').forEach(el=> el.style.display='none');
+  const star = document.getElementById(`star-${id}`); if(star) star.style.display='inline';
+
+  renderNeedsToggles();
+  loadOverview();
+  loadMessages();
+  loadEHR();
+  if(vitalsInterval) clearInterval(vitalsInterval);
+  startVitals();
+  loadHistory();
+}
+
+// ---------------------- Overview ----------------------
+function loadOverview(){
+  const h = readLS(LS.health, []).filter(u=>u.pid===currentPatient).slice(-3).reverse();
+  const n = readLS(LS.needs, []).filter(u=>u.pid===currentPatient).slice(-1);
+  const ehrAll = readLS(LS.ehr, {});
+  const rec = ehrAll[currentPatient] || {};
+
+  const healthDiv = document.getElementById('overview-health');
+  healthDiv.innerHTML = h.length ? h.map(u=>`<div>• <b>${u.time}</b> — ${u.hr}, ${u.spo2}, ${u.rr}${u.notes? ` | <i>${u.notes}</i>`:''}</div>`).join('') : '<i>No health updates</i>';
+
+  const needsDiv = document.getElementById('overview-needs');
+  needsDiv.innerHTML = n.length ? `<div>${Object.entries(n[0].needs).map(([k,v])=>`<span class="badge bg-${v==='Yes'?'primary':'secondary'} me-1 mb-1">${k}: ${v}</span>`).join(' ')}</div><div class="small mt-1 text-muted">${n[0].notes||''}</div>` : '<i>No needs updates</i>';
+
+  const visitsUL = document.getElementById('overview-visits');
+  const visits = (rec.visits || []).slice(-5).reverse();
+  visitsUL.innerHTML = visits.length ? visits.map(v=>`<li>• <b>${v.date||''}</b> — ${v.type||''} <span class="text-muted">${v.notes||''}</span></li>`).join('') : '<li><i>No visits recorded</i></li>';
+}
+
+// ---------------------- Vitals & Needs ----------------------
+function renderNeedsToggles(){
+  const c = document.getElementById('needs-toggles');
+  c.innerHTML = needOptions.map(n=>`<div class="form-check form-switch">
+    <input class="form-check-input" type="checkbox" id="need-${n.replace(/\s+/g,'')}">
+    <label class="form-check-label">${n}</label>
+  </div>`).join('');
+}
+
+function startVitals(){
+  const ctx = document.getElementById('vitalsChart').getContext('2d');
+  if(vitalsChart) vitalsChart.destroy();
+  vitalsChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [
+      { label:'HR', borderColor:'#e74c3c', backgroundColor:'rgba(231,76,60,.2)', data:[], fill:true },
+      { label:'SpO₂', borderColor:'#3498db', backgroundColor:'rgba(52,152,219,.2)', data:[], fill:true },
+      { label:'RR', borderColor:'#2ecc71', backgroundColor:'rgba(46,204,113,.2)', data:[], fill:true }
+    ]},
+    options: {
+      responsive:true, maintainAspectRatio:false, layout:{padding:0},
+      plugins:{ legend:{ labels:{ boxWidth:20, boxHeight:10, padding:5, font:{size:12} } } },
+      scales:{ y:{ beginAtZero:true } }
+    }
+  });
+
+  vitalsInterval = setInterval(()=>{
+    const hr = 60 + Math.floor(Math.random()*20);
+    const spo2 = 94 + Math.floor(Math.random()*5);
+    const rr = 12 + Math.floor(Math.random()*6);
+
+    updateProgress('hr-bar', hr, 'bpm', hr, 150);
+    updateProgress('spo2-bar', spo2, '%', spo2, 100);
+    updateProgress('rr-bar', rr, 'breaths/min', rr, 40);
+
+    const t = new Date().toLocaleTimeString();
+    vitalsChart.data.labels.push(t);
+    vitalsChart.data.datasets[0].data.push(hr);
+    vitalsChart.data.datasets[1].data.push(spo2);
+    vitalsChart.data.datasets[2].data.push(rr);
+    if(vitalsChart.data.labels.length>10){
+      vitalsChart.data.labels.shift();
+      vitalsChart.data.datasets.forEach(d=>d.data.shift());
+    }
+    vitalsChart.update();
+  }, 3000);
+}
+
+function updateProgress(id, value, unit, val, max){
+  const percent = Math.min(100, (val/max)*100);
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.style.width = percent + '%';
+  el.innerText = `${id.includes('hr')? 'HR': id.includes('spo2')? 'SpO₂':'RR'}: ${value} ${unit}`;
+}
+
+function saveHealth(){
+  if(!currentPatient) return;
+  const updates = readLS(LS.health, []);
+  updates.push({
+    pid: currentPatient,
+    hr: document.getElementById('hr-bar').innerText,
+    spo2: document.getElementById('spo2-bar').innerText,
+    rr: document.getElementById('rr-bar').innerText,
+    notes: document.getElementById('health-notes').value,
+    time: new Date().toLocaleString()
+  });
+  writeLS(LS.health, updates);
+  document.getElementById('health-notes').value='';
+  loadHistory();
+  loadOverview();
+}
+
+function saveNeeds(){
+  if(!currentPatient) return;
+  const updates = readLS(LS.needs, []);
+  const needs = {};
+  needOptions.forEach(n=>{
+    const id = `need-${n.replace(/\s+/g,'')}`;
+    const box = document.getElementById(id);
+    needs[n] = box && box.checked ? 'Yes' : 'No';
+  });
+  updates.push({ pid: currentPatient, needs, notes: document.getElementById('needs-notes').value, time: new Date().toLocaleString()});
+  writeLS(LS.needs, updates);
+  document.getElementById('needs-notes').value='';
+  loadHistory();
+  loadOverview();
+}
+
+function loadHistory(){
+  const healthDiv = document.getElementById('health-history');
+  const needsDiv = document.getElementById('needs-history');
+  const h = readLS(LS.health, []).filter(u=>u.pid===currentPatient);
+  const n = readLS(LS.needs, []).filter(u=>u.pid===currentPatient);
+  healthDiv.innerHTML = h.length ? h.map(u=>`<div>• <b>${u.time}</b> — ${u.hr}, ${u.spo2}, ${u.rr} | ${u.notes||''}</div>`).join('') : '<i>No health updates yet</i>';
+  needsDiv.innerHTML = n.length ? n.map(u=>`<div>• <b>${u.time}</b> — ${Object.entries(u.needs).map(([k,v])=>`${k}: ${v}`).join(', ')} | ${u.notes||''}</div>`).join('') : '<i>No needs updates yet</i>';
+}
+
+function clearHistory(){
+  if(!currentPatient) return;
+  if(!confirm('Clear all history for this patient?')) return;
+  let h = readLS(LS.health, []);
+  let n = readLS(LS.needs, []);
+  h = h.filter(u=>u.pid!==currentPatient);
+  n = n.filter(u=>u.pid!==currentPatient);
+  writeLS(LS.health, h);
+  writeLS(LS.needs, n);
+  loadHistory();
+  loadOverview();
+}
+
+// ---------------------- Family & Messages ----------------------
+function loadMessages(){
+  const list = document.getElementById('msg-list');
+  const msgs = readLS(LS.msgs, []);
+  if(!msgs.length){ list.innerHTML = '<i>No messages yet</i>'; return; }
+  list.innerHTML = msgs.map(m=>`<div class="border-bottom py-2"><div class="small text-muted">${m.time} • ${m.from}</div><div>${m.text}</div></div>`).join('');
+
+  // Family panel demo values (mirrors family.html defaults)
+  document.getElementById('fam-bp').textContent = '120/80 mmHg';
+  document.getElementById('fam-pulse').textContent = '76 bpm';
+  document.getElementById('fam-hr').textContent = '76 bpm';
+  document.getElementById('fam-oxy').textContent = '98%';
+  document.getElementById('fam-temp').textContent = '37°C';
+  const alertBox = document.getElementById('fam-alert');
+  const showAlert = false; // toggle if needed
+  alertBox.classList.toggle('d-none', !showAlert);
+}
+
+function clearMessages(){
+  if(!confirm('Clear all family messages?')) return;
+  writeLS(LS.msgs, []);
+  loadMessages();
+}
+
+// ---------------------- EHR / EMR ----------------------
+function defaultEHR(){
+  return { meta:{ allergies:'', diagnoses:'', physician:'', insurance:'' }, meds:[], labs:[], visits:[], docs:[] };
+}
+function getEHR(pid){
+  const all = readLS(LS.ehr, {});
+  return all[pid] || defaultEHR();
+}
+function saveEHR(pid, data){
+  const all = readLS(LS.ehr, {});
+  all[pid] = data;
+  writeLS(LS.ehr, all);
+}
+
+function loadEHR(){
+  const ehr = getEHR(currentPatient);
+  // meta
+  document.getElementById('ehr-allergies').value = ehr.meta.allergies || '';
+  document.getElementById('ehr-dx').value = ehr.meta.diagnoses || '';
+  document.getElementById('ehr-md').value = ehr.meta.physician || '';
+  document.getElementById('ehr-ins').value = ehr.meta.insurance || '';
+  // tables
+  renderTable('tbl-meds', ehr.meds, ['drug','dose','route','freq','start','end']);
+  renderTable('tbl-labs', ehr.labs, ['test','value','unit','range','date']);
+  renderTable('tbl-visits', ehr.visits, ['date','type','notes']);
+  renderTable('tbl-docs', ehr.docs, ['title','type','date','ref']);
+  loadOverview();
+}
+
+function saveEHRMeta(){
+  const ehr = getEHR(currentPatient);
+  ehr.meta = {
+    allergies: document.getElementById('ehr-allergies').value.trim(),
+    diagnoses: document.getElementById('ehr-dx').value.trim(),
+    physician: document.getElementById('ehr-md').value.trim(),
+    insurance: document.getElementById('ehr-ins').value.trim(),
+  };
+  saveEHR(currentPatient, ehr);
+  loadOverview();
+}
+
+function renderTable(tblId, rows, fields){
+  const tbody = document.querySelector(`#${tblId} tbody`);
+  tbody.innerHTML = rows.map((r,idx)=>`<tr>${fields.map(f=>`<td contenteditable="true" data-field="${f}">${(r[f]||'')}</td>`).join('')}<td class="text-center"><button class="btn btn-sm btn-primary" onclick="delRow('${tblId}', ${idx})">✖</button></td></tr>`).join('');
+  // attach listeners to update LS on edit
+  tbody.querySelectorAll('td[contenteditable]')?.forEach(td=>{
+    td.addEventListener('blur', ()=>{
+      const field = td.dataset.field;
+      const index = [...td.parentElement.parentElement.children].indexOf(td.parentElement);
+      const ehr = getEHR(currentPatient);
+      const arr = tableToArrayId(tblId, ehr);
+      arr[index][field] = td.innerText.trim();
+      saveEHR(currentPatient, ehr);
+    });
+  });
+}
+
+function tableToArrayId(tblId, ehr){
+  if(tblId==='tbl-meds') return ehr.meds;
+  if(tblId==='tbl-labs') return ehr.labs;
+  if(tblId==='tbl-visits') return ehr.visits;
+  if(tblId==='tbl-docs') return ehr.docs;
+  return [];
+}
+
+function addMedRow(){ addRow('tbl-meds', {drug:'', dose:'', route:'', freq:'', start:'', end:''}); }
+function addLabRow(){ addRow('tbl-labs', {test:'', value:'', unit:'', range:'', date:''}); }
+function addVisitRow(){ addRow('tbl-visits', {date:'', type:'', notes:''}); loadOverview(); }
+function addDocRow(){ addRow('tbl-docs', {title:'', type:'', date:'', ref:''}); }
+
+function addRow(tblId, obj){
+  const ehr = getEHR(currentPatient);
+  const arr = tableToArrayId(tblId, ehr);
+  arr.push(obj);
+  saveEHR(currentPatient, ehr);
+  loadEHR();
+}
+
+function delRow(tblId, index){
+  const ehr = getEHR(currentPatient);
+  const arr = tableToArrayId(tblId, ehr);
+  arr.splice(index,1);
+  saveEHR(currentPatient, ehr);
+  loadEHR();
+}
+
+// ---------------------- Export / Import ----------------------
+function exportFile(name, content, mime='application/json'){
+  const blob = new Blob([content], {type:mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(()=> URL.revokeObjectURL(url), 5000);
+}
+
+function exportEHRCSV(){
+  const ehr = getEHR(currentPatient);
+  let csv = 'Section,Field,Value\n';
+  Object.entries(ehr.meta).forEach(([k,v])=>{ csv += `Meta,${k},"${v||''}"\n`; });
+  ehr.meds.forEach(m=>{ csv += `Medication,${m.drug||''},"${m.dose||''} ${m.route||''} ${m.freq||''}",${m.start||''}→${m.end||''}\n`; });
+  ehr.labs.forEach(l=>{ csv += `Lab,${l.test||''},${l.value||''} ${l.unit||''},${l.range||''} (${l.date||''})\n`; });
+  ehr.visits.forEach(v=>{ csv += `Visit,${v.date||''},${v.type||''},"${v.notes||''}"\n`; });
+  ehr.docs.forEach(d=>{ csv += `Document,${d.title||''},${d.type||''},${d.date||''} ${d.ref||''}\n`; });
+  exportFile(`ehr_patient_${currentPatient}.csv`, csv, 'text/csv');
+}
+
+function exportAll(){
+  const payload = {
+    patients: getPatients(),
+    healthUpdates: readLS(LS.health, []),
+    needsUpdates: readLS(LS.needs, []),
+    messages: readLS(LS.msgs, []),
+    ehr: readLS(LS.ehr, {})
+  };
+  exportFile('hospital_export.json', JSON.stringify(payload, null, 2));
+}
+
+function importAll(file){
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    try{
+      const data = JSON.parse(e.target.result);
+      if(data.healthUpdates) writeLS(LS.health, data.healthUpdates);
+      if(data.needsUpdates) writeLS(LS.needs, data.needsUpdates);
+      if(data.messages) writeLS(LS.msgs, data.messages);
+      if(data.ehr) writeLS(LS.ehr, data.ehr);
+      if(data.patients) writeLS(LS.patients, data.patients.filter(p=>!basePatients.some(b=>b.name===p.name)));
+      alert('Import complete');
+      if(currentPatient) { loadHistory(); loadEHR(); loadMessages(); loadOverview(); }
+      renderPatientGrid();
+    }catch(err){ alert('Invalid JSON file'); }
+  };
+  reader.readAsText(file);
+}
+
+// ---------------------- Admin Tools ----------------------
+function addPatient(){
+  const name = document.getElementById('new-name').value.trim();
+  const age = parseInt(document.getElementById('new-age').value,10);
+  const cond = document.getElementById('new-cond').value.trim();
+  if(!name || !age || !cond) { alert('Fill all fields'); return; }
+  const extra = readLS(LS.patients, []);
+  const nextId = Math.max(0, ...getPatients().map(p=>p.id)) + 1;
+  extra.push({ id: nextId, name, age, condition: cond });
+  writeLS(LS.patients, extra);
+  document.getElementById('new-name').value='';
+  document.getElementById('new-age').value='';
+  document.getElementById('new-cond').value='';
+  renderPatientGrid();
+}
+
+function clearAllData(){
+  if(!confirm('This will clear histories, messages, and EHR for ALL patients. Continue?')) return;
+  localStorage.removeItem(LS.health);
+  localStorage.removeItem(LS.needs);
+  localStorage.removeItem(LS.msgs);
+  localStorage.removeItem(LS.ehr);
+  // keep adminPatients so added patients remain
+  if(currentPatient){ loadHistory(); loadEHR(); loadMessages(); loadOverview(); }
+}
+
+// ---------------------- Boot ----------------------
+function boot(){
+  renderPatientGrid();
+  document.getElementById('btn-export-ehr').addEventListener('click', exportEHRCSV);
+  document.getElementById('btn-export-all').addEventListener('click', exportAll);
+  document.getElementById('import-file').addEventListener('change', (e)=>{
+    if(e.target.files && e.target.files[0]) importAll(e.target.files[0]);
+  });
+}
+
+boot();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

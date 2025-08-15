@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Family Dashboard</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #f5f7fa;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh; /* full screen height */
+  }
+
+  .dashboard-wrapper {
+    width: 100%;
+    max-width: 600px;
+  }
+
+  /* Title */
+  .dashboard-title {
+    text-align: center;
+    padding: 10px;
+    font-size: 24px;
+    font-weight: bold;
+    color: #333;
+  }
+
+  /* Patient Card */
+  .patient-card {
+    background: white;
+    padding: 15px;
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .patient-card .name {
+    font-size: 18px;
+    font-weight: bold;
+    color: #222;
+  }
+  .patient-card .details {
+    font-size: 14px;
+    color: #666;
+  }
+
+  /* Health Info */
+  .container {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  }
+  h3 {
+    margin-top: 0;
+    color: #333;
+    border-bottom: 2px solid #eee;
+    padding-bottom: 5px;
+  }
+  .health-info {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .health-item {
+    display: flex;
+    justify-content: space-between;
+    background: #fafafa;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #eee;
+    font-size: 14px;
+  }
+
+  /* Alert Box */
+  .alert {
+    margin-top: 20px;
+    padding: 10px;
+    background: #fff3cd;
+    border: 1px solid #ffeeba;
+    border-radius: 6px;
+    color: #856404;
+    display: none;
+  }
+
+  /* Message Box */
+  .message-box {
+    margin-top: 20px;
+  }
+  textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    resize: none;
+  }
+  button {
+    margin-top: 10px;
+    padding: 10px 15px;
+    background: #007bff;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #0056b3;
+  }
+
+  /* Logout link */
+  .logout {
+    text-align: center;
+    margin-top: 15px;
+    font-size: 14px;
+  }
+  .logout a {
+    color: #888;
+    text-decoration: none;
+  }
+  .logout a:hover {
+    text-decoration: underline;
+  }
+</style>
+</head>
+<body>
+
+<div class="dashboard-wrapper">
+  <div class="dashboard-title">Family Dashboard</div>
+
+  <div class="patient-card">
+    <div class="name">Martin</div>
+    <div class="details">19 • Pneumonia</div>
+  </div>
+
+  <div class="container">
+    <h3>Health Information</h3>
+    <div class="health-info">
+      <div class="health-item"><span>Blood Pressure:</span><span id="bp">120/80 mmHg</span></div>
+      <div class="health-item"><span>Pulse:</span><span id="pulse">76 bpm</span></div>
+      <div class="health-item"><span>Heart Rate:</span><span id="hr">76 bpm</span></div>
+      <div class="health-item"><span>Oxygen Level:</span><span id="oxy">98%</span></div>
+      <div class="health-item"><span>Temperature:</span><span id="temp">37°C</span></div>
+    </div>
+
+    <!-- Alert -->
+    <div class="alert" id="alertBox">
+      ⚠ Patient is not feeling well — Please check immediately.
+    </div>
+
+    <!-- Communication -->
+    <div class="message-box">
+      <h3>Send Message to Patient</h3>
+      <textarea id="messageInput" rows="3" placeholder="Type your message..."></textarea>
+      <button onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <div class="logout">
+    <a href="index.html">Logout</a>
+  </div>
+</div>
+
+<script>
+  // Example: Show alert only if patient is unwell
+  let patientCondition = "good"; // change to "bad" to show alert
+  if (patientCondition === "bad") {
+    document.getElementById("alertBox").style.display = "block";
+  }
+
+  // Send message and save to localStorage
+  function sendMessage() {
+    const msg = document.getElementById("messageInput").value.trim();
+    if (!msg) {
+      alert("Please enter a message before sending.");
+      return;
+    }
+    let messages = JSON.parse(localStorage.getItem("patientMessages")) || [];
+    messages.push({
+      from: "Family",
+      text: msg,
+      time: new Date().toLocaleString()
+    });
+    localStorage.setItem("patientMessages", JSON.stringify(messages));
+    document.getElementById("messageInput").value = "";
+    alert("Message sent to caretaker!");
+  }
+</script>
+
+</body>
+</html>
